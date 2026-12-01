@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RegPulse India — Regulatory Change-Detection Console</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121931;
+      --panel-2: #182240;
+      --border: #263358;
+      --text: #e6ecff;
+      --muted: #94a3c8;
+      --accent: #4f8cff;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --chip-bg: #1e2a4a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 19px; letter-spacing: 0.2px; }
+    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, .btn-link {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, .btn-link:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.success { background: #15803d; border-color: #16a34a; color: #fff; }
+    button.warn { background: #b45309; border-color: #d97706; color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 18px 24px 40px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { font-size: 11.5px; color: var(--accent-2); margin-top: 2px; }
+
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+    .tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 10px 14px;
+      color: var(--muted);
+    }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .status-banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      background: #13284b;
+      border: 1px solid var(--accent);
+      font-size: 13px;
+    }
+    .status-banner.show { display: block; }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    input, select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1.05fr 1.25fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .split { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .feed-list { display: flex; flex-direction: column; gap: 10px; max-height: 72vh; overflow-y: auto; }
+    .event-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+      cursor: pointer;
+    }
+    .event-card:hover, .event-card.selected { border-color: var(--accent); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; align-items: center; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+    }
+    .badge.SEBI { color: #93c5fd; border-color: #3b82f6; }
+    .badge.RBI { color: #86efac; border-color: #22c55e; }
+    .badge.GST { color: #fde68a; border-color: #f59e0b; }
+    .badge.EXCHANGE { color: #d8b4fe; border-color: #a855f7; }
+    .badge.TENDER { color: #fca5a5; border-color: #ef4444; }
+    .badge.CRITICAL { background: #450a0a; color: #fecaca; border-color: #ef4444; }
+    .badge.HIGH { background: #431407; color: #fed7aa; border-color: #f97316; }
+    .badge.MEDIUM { background: #1e293b; color: #cbd5e1; }
+    .badge.CORRIGENDUM, .badge.AMENDED { background: #3b2806; color: #fde68a; border-color: #eab308; }
+    .badge.NEW { background: #052e16; color: #bbf7d0; border-color: #22c55e; }
+
+    .event-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .detail-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .detail-section h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kv { background: var(--panel-2); padding: 9px 10px; border-radius: 7px; border: 1px solid var(--border); }
+    .kv .k { font-size: 11px; color: var(--muted); }
+    .kv .v { font-size: 13px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    pre.diff-box {
+      background: #070b16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      margin: 0;
+    }
+    .diff-add { color: #4ade80; }
+    .diff-del { color: #f87171; }
+    .diff-hdr { color: #60a5fa; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .hidden { display: none; }
+    ul.clean { margin: 0; padding-left: 18px; font-size: 13px; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>RegPulse India</h1>
+    <p>Playwright Change-Detection Feeds on Messy Indian Regulatory Data (SEBI • RBI • GST • Exchanges • State Tenders)</p>
+  </div>
+  <div class="actions">
+    <button onclick="seedBuyers()">1. Seed Buyers</button>
+    <button class="primary" onclick="runCrawl('demo', 1, this)">2. Crawl Wave 1 (Initial)</button>
+    <button class="warn" onclick="runCrawl('demo', 2, this)">3. Crawl Wave 2 (Corrigenda & Diffs)</button>
+    <button onclick="runCrawl('live', 1, this)">Crawl Live Portals</button>
+    <a class="btn-link" href="/api/feed.xml" target="_blank">RSS Feed</a>
+  </div>
+</header>
+
+<div class="container">
+  <div id="banner" class="status-banner"></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Change Events</div><div class="val" id="kpi-events">0</div><div class="sub" id="kpi-sources">No events yet</div></div>
+    <div class="kpi"><div class="label">Unique Tracked Docs</div><div class="val" id="kpi-docs">0</div><div class="sub">SHA-256 + SimHash deduped</div></div>
+    <div class="kpi"><div class="label">Active B2B Buyers</div><div class="val" id="kpi-subs">0</div><div class="sub" id="kpi-mrr">₹0 / mo MRR (Target: 20 @ ₹2–4k)</div></div>
+    <div class="kpi"><div class="label">Alerts Dispatched</div><div class="val" id="kpi-alerts">0</div><div class="sub">Telegram • WhatsApp • Signed Webhook</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('feed', this)">Change-Detection Feed</button>
+    <button class="tab" onclick="switchTab('subscribers', this)">Subscribers &amp; ₹2–4k Tiers</button>
+    <button class="tab" onclick="switchTab('deliveries', this)">Alert Deliveries &amp; Webhooks</button>
+    <button class="tab" onclick="switchTab('runs', this)">Crawl Runs</button>
+  </div>
+
+  <!-- TAB 1: FEED -->
+  <div id="tab-feed">
+    <div class="filters">
+      <select id="filter-source" onchange="loadEvents()">
+        <option value="">All Regulators</option>
+        <option value="SEBI">SEBI</option>
+        <option value="RBI">RBI</option>
+        <option value="GST">GST / CBIC</option>
+        <option value="EXCHANGE">Exchange (BSE/NSE)</option>
+        <option value="TENDER">State Tenders</option>
+      </select>
+      <select id="filter-urgency" onchange="loadEvents()">
+        <option value="">All Urgencies</option>
+        <option value="CRITICAL">CRITICAL</option>
+        <option value="HIGH">HIGH</option>
+        <option value="MEDIUM">MEDIUM</option>
+        <option value="LOW">LOW</option>
+      </select>
+      <input id="filter-q" type="text" placeholder="Search circular no, penalty, broker, GSTR-2B..." oninput="loadEvents()" style="min-width: 280px;" />
+    </div>
+
+    <div class="split">
+      <div class="panel">
+        <div class="feed-list" id="feed-list">
+          <div class="meta">Click <b>1. Seed Buyers</b> then <b>2. Crawl Wave 1</b> to watch Playwright scrape messy Indian regulatory PDFs, dedupe mirrors, extract structured compliance cards, and dispatch alerts.</div>
+        </div>
+      </div>
+      <div class="panel" id="event-detail">
+        <div class="meta">Select any regulatory change event on the left to inspect its schema-validated extraction and line-by-line diff.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: SUBSCRIBERS -->
+  <div id="tab-subscribers" class="hidden">
+    <div class="panel" style="margin-bottom: 16px;">
+      <h3 style="margin-top:0;">Onboard Buyer (CA Firm / Compliance Consultant / Small Broker)</h3>
+      <form onsubmit="addSubscriber(event)">
+        <div class="form-grid">
+          <input id="sub-firm" required placeholder="Firm Name (e.g. Shah & Co. CA)" />
+          <input id="sub-persona" value="Chartered Accountant" placeholder="Buyer Persona" />
+          <select id="sub-tier">
+            <option value="STARTER_2K">Starter — ₹2,000/mo</option>
+            <option value="PRO_3_5K" selected>Pro — ₹3,500/mo</option>
+            <option value="DESK_4K">Broker/Compliance Desk — ₹4,000/mo</option>
+          </select>
+          <select id="sub-channel">
+            <option value="TELEGRAM">Telegram</option>
+            <option value="WHATSAPP">WhatsApp</option>
+            <option value="WEBHOOK">Signed Webhook</option>
+          </select>
+          <input id="sub-dest" required placeholder="Chat ID / +91... / https://..." />
+          <input id="sub-regs" value="SEBI,RBI,GST,EXCHANGE,TENDER" placeholder="Regulators (comma-sep)" />
+          <input id="sub-kws" placeholder="Keywords (optional, comma-sep)" />
+          <select id="sub-urg">
+            <option value="LOW">Min Urgency: LOW</option>
+            <option value="MEDIUM" selected>Min Urgency: MEDIUM</option>
+            <option value="HIGH">Min Urgency: HIGH</option>
+          </select>
+        </div>
+        <button type="submit" class="success">Add Subscriber</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <table>
+        <thead>
+          <tr><th>Firm &amp; Persona</th><th>Tier</th><th>Channel &amp; Destination</th><th>Filters</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="subs-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: DELIVERIES -->
+  <div id="tab-deliveries" class="hidden">
+    <div class="split">
+      <div class="panel">
+        <h3 style="margin-top:0;">Dispatched Alerts</h3>
+        <table>
+          <thead><tr><th>Firm</th><th>Channel</th><th>Status</th><th>Preview</th></tr></thead>
+          <tbody id="deliveries-table"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0;">Live Loopback Webhook Sink (HMAC-SHA256)</h3>
+        <div id="webhook-sink" class="meta">No webhook payloads captured yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: RUNS -->
+  <div id="tab-runs" class="hidden">
+    <div class="panel">
+      <table>
+        <thead>
+          <tr><th>Run ID</th><th>Sources</th><th>Discovered</th><th>New</th><th>Updated/Diff</th><th>Deduped Skips</th><th>Alerts</th><th>Errors</th></tr>
+        </thead>
+        <tbody id="runs-table"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let cachedEvents = [];
+let selectedEventId = null;
+
+function esc(str) {
+  return String(str ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function showBanner(msg) {
+  const b = document.getElementById("banner");
+  b.textContent = msg;
+  b.classList.add("show");
+}
+
+function switchTab(name, btn) {
+  ["feed", "subscribers", "deliveries", "runs"].forEach(t => {
+    document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+  });
+  document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+  btn.classList.add("active");
+  if (name === "subscribers") loadSubscribers();
+  if (name === "deliveries") loadDeliveries();
+  if (name === "runs") loadRuns();
+}
+
+async function refreshAll() {
+  await Promise.all([loadMetrics(), loadEvents(), loadSubscribers(), loadDeliveries(), loadRuns()]);
+}
+
+async function loadMetrics() {
+  const m = await (await fetch("/api/metrics")).json();
+  document.getElementById("kpi-events").textContent = m.total_events;
+  document.getElementById("kpi-docs").textContent = m.unique_tracked_documents;
+  document.getElementById("kpi-subs").textContent = m.active_subscribers;
+  document.getElementById("kpi-mrr").textContent = `₹${m.mrr_inr.toLocaleString("en-IN")} / mo MRR (${Math.round((m.active_subscribers / 20) * 100)}% of 20-buyer goal)`;
+  document.getElementById("kpi-alerts").textContent = m.total_deliveries;
+  const bySrc = Object.entries(m.events_by_source || {}).map(([k, v]) => `${k}: ${v}`).join(" • ");
+  document.getElementById("kpi-sources").textContent = bySrc || "No events yet";
+}
+
+async function loadEvents() {
+  const src = document.getElementById("filter-source").value;
+  const urg = document.getElementById("filter-urgency").value;
+  const q = document.getElementById("filter-q").value;
+  const params = new URLSearchParams();
+  if (src) params.set("source", src);
+  if (urg) params.set("urgency", urg);
+  if (q) params.set("q", q);
+  cachedEvents = await (await fetch("/api/events?" + params.toString())).json();
+
+  const list = document.getElementById("feed-list");
+  if (!cachedEvents.length) {
+    list.innerHTML = `<div class="meta">No matching events. Trigger a Demo Crawl above to ingest SEBI, RBI, GST, Exchange &amp; Tender updates.</div>`;
+    return;
+  }
+  list.innerHTML = cachedEvents.map(ev => {
+    const n = ev.notice;
+    const d = ev.diff;
+    const sel = ev.id === selectedEventId ? "selected" : "";
+    return `
+      <div class="event-card ${sel}" onclick="selectEvent('${ev.id}')">
+        <div class="badges">
+          <span class="badge ${esc(ev.source)}">${esc(ev.source)}</span>
+          <span class="badge ${esc(d.change_type)}">${esc(d.change_type)}</span>
+          <span class="badge ${esc(n.urgency)}">${esc(n.urgency)}</span>
+          <span class="meta">${esc(n.reference_number)}</span>
+        </div>
+        <div class="event-title">${esc(n.title)}</div>
+        <div class="meta">${esc(n.summary.slice(0, 140))}${n.summary.length > 140 ? "..." : ""}</div>
+      </div>`;
+  }).join("");
+
+  if (!selectedEventId || !cachedEvents.some(e => e.id === selectedEventId)) {
+    selectEvent(cachedEvents[0].id);
+  }
+}
+
+function renderUnifiedDiff(diffText) {
+  if (!diffText) return "<span class='meta'>No diff lines</span>";
+  return diffText.split("\n").map(line => {
+    if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@")) {
+      return `<span class="diff-hdr">${esc(line)}</span>`;
+    }
+    if (line.startsWith("+")) return `<span class="diff-add">${esc(line)}</span>`;
+    if (line.startsWith("-")) return `<span class="diff-del">${esc(line)}</span>`;
+    return esc(line);
+  }).join("\n");
+}
+
+function selectEvent(id) {
+  selectedEventId = id;
+  document.querySelectorAll(".event-card").forEach(el => {
+    el.classList.toggle("selected", el.getAttribute("onclick")?.includes(id));
+  });
+  const ev = cachedEvents.find(e => e.id === id);
+  if (!ev) return;
+  const n = ev.notice;
+  const d = ev.diff;
+  document.getElementById("event-detail").innerHTML = `
+    <div class="badges">
+      <span class="badge ${esc(ev.source)}">${esc(ev.source)}</span>
+      <span class="badge ${esc(d.change_type)}">${esc(d.change_type)}</span>
+      <span class="badge ${esc(n.urgency)}">${esc(n.urgency)}</span>
+      <span class="badge">${esc(n.extraction_method)} (${Math.round(n.confidence * 100)}%)</span>
+    </div>
+    <h3 style="margin:6px 0 4px;">${esc(n.title)}</h3>
+    <div class="meta" style="margin-bottom:10px;">
+      Ref: <code>${esc(n.reference_number)}</code> •
+      <a href="${esc(ev.pdf_url || ev.canonical_url)}" target="_blank" style="color:var(--accent);">Open Source Document</a>
+    </div>
+    <p style="font-size:13.5px;">${esc(n.summary)}</p>
+
+    <div class="kv-grid">
+      <div class="kv"><div class="k">Document Type</div><div class="v">${esc(n.document_type)}</div></div>
+      <div class="kv"><div class="k">Compliance Deadline</div><div class="v">${esc(n.compliance_deadline || "—")}</div></div>
+      <div class="kv"><div class="k">Effective Date</div><div class="v">${esc(n.effective_date || "—")}</div></div>
+      <div class="kv"><div class="k">Applicable Entities</div><div class="v">${esc((n.applicable_entities || []).join(", ") || "—")}</div></div>
+    </div>
+
+    <div class="detail-section">
+      <h4>Penalty / Financial Impact</h4>
+      <div style="font-size:13px;">${esc(n.penalty_or_impact)}</div>
+    </div>
+
+    <div class="detail-section">
+      <h4>Action Items for CA / Broker Desk</h4>
+      <ul class="clean">${(n.action_items || []).map(a => `<li>${esc(a)}</li>`).join("")}</ul>
+    </div>
+
+    <div class="detail-section">
+      <h4>Change Diff (${esc(d.diff_summary)})</h4>
+      <pre class="diff-box">${renderUnifiedDiff(d.unified_diff)}</pre>
+    </div>
+  `;
+}
+
+async function seedBuyers() {
+  const res = await fetch("/api/demo/seed-subscribers", { method: "POST" });
+  const subs = await res.json();
+  showBanner(`Seeded ${subs.length} sample B2B buyers (CA firm, Stock Broker, Compliance Consultant).`);
+  await refreshAll();
+}
+
+async function runCrawl(mode, wave, btn) {
+  btn.disabled = true;
+  showBanner(`Running Playwright crawl (${mode}, wave ${wave}) across regulatory portals...`);
+  try {
+    const res = await fetch("/api/crawl", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, wave, max_items_per_source: 10 })
+    });
+    const data = await res.json();
+    const r = data.run;
+    showBanner(
+      `Crawl complete (${r.run_id}): Discovered ${r.items_discovered} items • ` +
+      `${r.new_events} new • ${r.updated_events} updated/diffed • ` +
+      `${r.deduped_skips} duplicates skipped • ${r.alerts_dispatched} alerts dispatched` +
+      (r.errors.length ? ` • ${r.errors.length} error(s)` : "")
+    );
+    await refreshAll();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadSubscribers() {
+  const subs = await (await fetch("/api/subscribers")).json();
+  document.getElementById("subs-table").innerHTML = subs.map(s => `
+    <tr>
+      <td><b>${esc(s.firm_name)}</b><div class="meta">${esc(s.buyer_persona)}</div></td>
+      <td>${esc(s.plan_tier)}<div class="meta">₹${s.monthly_inr.toLocaleString("en-IN")}/mo</div></td>
+      <td><span class="badge">${esc(s.channel)}</span><div class="meta">${esc(s.destination)}</div></td>
+      <td><div class="meta">${esc(s.regulators.join(", "))}</div><div class="meta">KWs: ${esc((s.keywords || []).join(", ") || "All")} | Min: ${esc(s.min_urgency)}</div></td>
+      <td>${s.active ? '<span class="badge NEW">ACTIVE</span>' : '<span class="badge">PAUSED</span>'}</td>
+      <td><button onclick="toggleSub('${s.id}', ${!s.active})">${s.active ? "Pause" : "Resume"}</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="6" class="meta">No subscribers yet.</td></tr>`;
+}
+
+async function addSubscriber(e) {
+  e.preventDefault();
+  const payload = {
+    firm_name: document.getElementById("sub-firm").value,
+    buyer_persona: document.getElementById("sub-persona").value,
+    plan_tier: document.getElementById("sub-tier").value,
+    channel: document.getElementById("sub-channel").value,
+    destination: document.getElementById("sub-dest").value,
+    regulators: document.getElementById("sub-regs").value.split(",").map(x => x.trim()).filter(Boolean),
+    keywords: document.getElementById("sub-kws").value.split(",").map(x => x.trim()).filter(Boolean),
+    min_urgency: document.getElementById("sub-urg").value,
+    webhook_secret: "regpulse-webhook-secret"
+  };
+  await fetch("/api/subscribers", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  showBanner(`Added subscriber: ${payload.firm_name}`);
+  e.target.reset();
+  await refreshAll();
+}
+
+async function toggleSub(id, active) {
+  await fetch(`/api/subscribers/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ active })
+  });
+  await refreshAll();
+}
+
+async function loadDeliveries() {
+  const [dels, hooks] = await Promise.all([
+    fetch("/api/deliveries").then(r => r.json()),
+    fetch("/api/test-webhook-receiver").then(r => r.json())
+  ]);
+  document.getElementById("deliveries-table").innerHTML = dels.map(d => `
+    <tr>
+      <td><b>${esc(d.firm_name)}</b><div class="meta">${esc(d.destination)}</div></td>
+      <td><span class="badge">${esc(d.channel)}</span></td>
+      <td><span class="badge ${d.status === 'FAILED' ? 'CRITICAL' : 'NEW'}">${esc(d.status)}</span></td>
+      <td><pre class="diff-box" style="max-height:110px;overflow:auto;">${esc(d.payload_preview)}</pre></td>
+    </tr>
+  `).join("") || `<tr><td colspan="4" class="meta">No deliveries yet.</td></tr>`;
+
+  document.getElementById("webhook-sink").innerHTML = hooks.length
+    ? hooks.map(h => `
+        <div style="margin-bottom:10px;">
+          <div class="meta">Event: <code>${esc(h.event)}</code> • Sig: <code>${esc((h.signature || "").slice(0, 28))}...</code></div>
+          <pre class="diff-box">${esc(JSON.stringify(h.payload, null, 2).slice(0, 700))}</pre>
+        </div>
+      `).join("")
+    : `<div class="meta">No webhook payloads captured yet.</div>`;
+}
+
+async function loadRuns() {
+  const runs = await (await fetch("/api/runs")).json();
+  document.getElementById("runs-table").innerHTML = runs.map(r => `
+    <tr>
+      <td><code>${esc(r.run_id)}</code></td>
+      <td>${esc((r.sources_crawled || []).join(", "))}</td>
+      <td>${r.items_discovered}</td>
+      <td>${r.new_events}</td>
+      <td>${r.updated_events}</td>
+      <td>${r.deduped_skips}</td>
+      <td>${r.alerts_dispatched}</td>
+      <td>${r.errors.length ? `<span class="badge CRITICAL">${r.errors.length}</span>` : "0"}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="8" class="meta">No crawl runs recorded yet.</td></tr>`;
+}
+
+refreshAll();
+</script>
+</body>
+</html>
